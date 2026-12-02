@@ -28,8 +28,10 @@ const settings = {
   n: store.get('n', 2) === 1 ? 1 : 2,
   drowsy: store.get('drowsy', true) !== false,
   tab: store.get('tab', 'geo') === 'timer' ? 'timer' : 'geo',
+  sound: alarm.SOUNDS[store.get('sound', alarm.DEFAULT_SOUND)] ? store.get('sound', alarm.DEFAULT_SOUND) : alarm.DEFAULT_SOUND,
 };
-let recents = Array.isArray(store.get('recents', [])) ? store.get('recents', []) : [];
+let recents = store.get('recents', []);
+if (!Array.isArray(recents)) recents = [];
 
 let stops = [];
 let entries = [];
@@ -60,32 +62,15 @@ function fmtMinutes(min) {
 const kakaoMap = (name, lat, lng) => `https://map.kakao.com/link/map/${encodeURIComponent(name)},${lat},${lng}`;
 const kakaoTo = (name, lat, lng) => `https://map.kakao.com/link/to/${encodeURIComponent(name)},${lat},${lng}`;
 const kindTag = (kind) => (kind === 's' ? '<span class="tag tag-s">지하철</span>' : '<span class="tag tag-b">버스</span>');
+const clamp01 = (v) => Math.min(1, Math.max(0, v || 0));
 
-// 위쪽 안내판
+// 상태 카드
 
-const RING = 2 * Math.PI * 56;
-
-function setLed(text) {
-  const led = $('led');
-  const el = $('ledText');
-  if (el.textContent === text) return;
-  el.textContent = text;
-  led.classList.remove('scroll');
-  requestAnimationFrame(() => {
-    const overflow = el.scrollWidth - led.clientWidth;
-    if (overflow > 4) {
-      led.style.setProperty('--shift', `${-overflow}px`);
-      led.style.setProperty('--dur', `${Math.max(4, overflow / 30)}s`);
-      led.classList.add('scroll');
-    }
-  });
-}
-
-function setBoard({ led, num = '–', unit = '정거장 남음', progress = 0, dist = '–', eta = '–', acc = '–', accBad = false, accLabel = '위치 정확도' }) {
-  if (led != null) setLed(led);
-  $('bellNum').textContent = num;
-  $('bellUnit').textContent = unit;
-  $('ringFg').style.strokeDashoffset = String(RING * (1 - Math.min(1, Math.max(0, progress))));
+function setBoard({ label, num = '–', unit = '정거장 남음', progress = 0, dist = '–', eta = '–', acc = '–', accBad = false, accLabel = '위치 정확도' }) {
+  if (label != null) $('statusLabel').textContent = label;
+  $('countNum').textContent = num;
+  $('countUnit').textContent = unit;
+  $('progressBar').style.width = `${clamp01(progress) * 100}%`;
   $('statDist').textContent = dist;
   $('statEta').textContent = eta;
   $('statAcc').textContent = acc;
@@ -103,7 +88,7 @@ function renderIdle() {
   if (settings.tab === 'timer') {
     const station = $('tStation').value.trim();
     setBoard({
-      led: station ? `${station} · 남은 역 수를 넣고 시작` : '남은 역 수를 넣고 알림 시작',
+      label: station ? `${station}까지` : '남은 역 수를 넣고 시작하세요',
       num: String(timerKnown),
       unit: '역 남음',
       accLabel: '방식',
@@ -111,9 +96,9 @@ function renderIdle() {
       eta: fmtMinutes(timerKnown * Number($('tInterval').value)),
     });
   } else if (dest) {
-    setBoard({ led: `${dest.label} · 알림 시작을 누르세요`, dist: here ? fmtDist(distance(here.lat, here.lng, dest.lat, dest.lng)) : '–' });
+    setBoard({ label: `${dest.label}까지`, dist: here ? fmtDist(distance(here.lat, here.lng, dest.lat, dest.lng)) : '–' });
   } else {
-    setBoard({ led: '목적지를 골라주세요' });
+    setBoard({ label: '목적지를 골라주세요' });
   }
 }
 
@@ -168,14 +153,12 @@ function renderSuggest() {
     const rec = recents.filter((r) => filter === 'all' || r.kind === filter);
     results = rec.map((r) => ({ entry: r, dist: here ? distance(here.lat, here.lng, r.lat, r.lng) : null }));
     if (results.length) html = '<li class="head" role="presentation">최근 목적지</li>';
+  } else if (!entries.length) {
+    results = [];
+    html = '<li class="empty" role="presentation">데이터를 불러오는 중이에요…</li>';
   } else {
-    if (!entries.length) {
-      results = [];
-      html = '<li class="empty" role="presentation">데이터를 불러오는 중이에요…</li>';
-    } else {
-      results = search(entries, q, { filter, here });
-      if (!results.length) html = '<li class="empty" role="presentation">찾는 정류장이 없어요. 이름을 조금만 넣어보세요.</li>';
-    }
+    results = search(entries, q, { filter, here });
+    if (!results.length) html = '<li class="empty" role="presentation">찾는 곳이 없어요. 이름을 조금만 넣어보세요.</li>';
   }
 
   html += results
@@ -202,8 +185,7 @@ function moveActive(delta) {
   $('suggest')
     .querySelectorAll('li[role=option]')
     .forEach((li, i) => li.setAttribute('aria-selected', String(i === active)));
-  const el = $(`opt-${active}`);
-  el?.scrollIntoView({ block: 'nearest' });
+  $(`opt-${active}`)?.scrollIntoView({ block: 'nearest' });
   $('q').setAttribute('aria-activedescendant', `opt-${active}`);
 }
 
@@ -234,26 +216,53 @@ function renderDestCard() {
   card.innerHTML = `
     <div class="dest-top">${kindTag(dest.kind)}<strong>${esc(dest.label)}</strong>
       <button type="button" class="link-btn" id="changeDest">변경</button></div>
-    ${dest.sub ? `<p class="sub">${esc(dest.sub)}</p>` : '<p class="sub"></p>'}
-    <p class="calc">이 근처 ${dest.kind === 's' ? '역' : '정류장'} 간격 약 <b>${fmtDist(dest.S)}</b> → 남은 거리 약 <b>${fmtDist(radius)}</b>에서 알람</p>
+    <p class="sub">${esc(dest.sub)}</p>
+    <p class="calc">${dest.kind === 's' ? '역' : '정류장'} 간격 약 <b>${fmtDist(dest.S)}</b> · 남은 거리 <b>${fmtDist(radius)}</b>부터 알람</p>
     <a href="${kakaoMap(dest.label, dest.lat, dest.lng)}" target="_blank" rel="noopener">카카오맵에서 보기 ↗</a>`;
   card.hidden = false;
   $('changeDest').addEventListener('click', () => {
-    if (run) return;
-    $('q').focus();
+    if (!run) $('q').focus();
   });
 }
 
-// 알림 화면
+// 알람 소리 고르기
 
-function showAlarm(detail) {
+function renderSounds() {
+  $('soundList').innerHTML = Object.entries(alarm.SOUNDS)
+    .map(
+      ([id, s]) => `<label class="sound">
+        <input type="radio" name="sound" value="${id}" ${id === settings.sound ? 'checked' : ''} />
+        <span class="txt"><b>${esc(s.name)}</b><small>${esc(s.desc)}</small></span>
+        ${s.silent ? '' : `<button type="button" class="play" data-sound="${id}" aria-label="${esc(s.name)} 미리 듣기">▶</button>`}
+      </label>`,
+    )
+    .join('');
+}
+
+// 알림 화면 (울리는 동안에도 남은 정거장, 거리, 시간이 계속 바뀜)
+
+function updateAlarmOverlay({ num, unit, meta, progress, arrived }) {
+  const ov = $('alarmOverlay');
+  if (ov.hidden) return;
+  $('alarmTitle').textContent = arrived ? '지금 내리세요' : '곧 내려요';
+  $('alarmNum').textContent = num;
+  $('alarmUnit').textContent = unit;
+  $('alarmMeta').textContent = meta;
+  $('alarmProgress').style.width = `${clamp01(progress) * 100}%`;
+  ov.classList.toggle('arrived', !!arrived);
+}
+
+function showAlarm(info) {
   $('passedOverlay').hidden = true;
   $('alarmDest').textContent = run?.label || '';
-  $('alarmDesc').textContent = detail;
-  $('alarmOverlay').classList.remove('quiet');
   $('alarmOverlay').hidden = false;
-  $('bell').classList.add('ringing');
-  alarm.start({ continuous: settings.drowsy, speech: `곧 ${run?.label || '목적지'}입니다. 내릴 준비하세요.` });
+  $('statusCard').classList.add('alerting');
+  updateAlarmOverlay(info);
+  alarm.start({
+    continuous: settings.drowsy,
+    sound: settings.sound,
+    speech: `곧 ${run?.label || '목적지'}입니다. 내릴 준비하세요.`,
+  });
   $('muteBtn').focus();
 }
 
@@ -266,31 +275,23 @@ function showPassed(detail, back) {
     link.hidden = false;
   } else link.hidden = true;
   $('passedOverlay').hidden = false;
-  $('bell').classList.add('ringing');
-  alarm.start({ continuous: settings.drowsy });
+  alarm.start({ continuous: settings.drowsy, sound: settings.sound });
   $('endBtn').focus();
 }
 
 function muteAlarm() {
   alarm.stop();
   $('alarmOverlay').hidden = true;
-  $('bell').classList.remove('ringing');
 }
 
 // 실행 상태
 
 function setRunning(on) {
-  document.body.classList.toggle('running', on);
   $('startBtn').hidden = on;
   $('stopBtn').hidden = !on;
   $('arrivedBtn').hidden = !(on && run?.type === 'timer');
-  for (const b of document.querySelectorAll('.tabs button, .seg button')) b.disabled = on;
-  $('demo').disabled = on;
-  $('q').disabled = on;
-  $('tStation').disabled = on;
-  $('tMinus').disabled = on;
-  $('tPlus').disabled = on;
-  $('tInterval').disabled = on;
+  for (const b of document.querySelectorAll('.tabs button, .seg button, #tMinus, #tPlus')) b.disabled = on;
+  for (const id of ['demo', 'q', 'tStation', 'tInterval']) $(id).disabled = on;
 }
 
 function stopAll() {
@@ -304,7 +305,7 @@ function stopAll() {
   alarm.keepAwake(false);
   $('alarmOverlay').hidden = true;
   $('passedOverlay').hidden = true;
-  $('bell').classList.remove('ringing');
+  $('statusCard').classList.remove('alerting');
   setNotice('');
   setRunning(false);
   renderIdle();
@@ -334,11 +335,10 @@ function startGeo() {
     tracker: createTracker({ dest, S: dest.S, N: settings.n }),
     watch: null,
     demoTimer: null,
-    lastPos: null,
     notes: [KEEP_SCREEN],
   };
   setRunning(true);
-  setBoard({ led: `${dest.label}까지 · 위치 찾는 중`, dist: '…', eta: '…', acc: '…' });
+  setBoard({ label: `${dest.label}까지 · 위치 찾는 중`, dist: '…', eta: '…', acc: '…' });
   setNotice(run.notes.join('\n'));
 
   if (demo) startDemoGeo();
@@ -375,46 +375,61 @@ function onPositionError(err) {
         '허용이 어려우면 시연 모드로 동작을 볼 수 있어요.',
     );
   } else {
-    setBoard({ led: `${run.label}까지 · 위치 기다리는 중`, dist: '…', eta: '…', acc: '…' });
+    setBoard({ label: `${run.label}까지 · 위치 기다리는 중`, dist: '…', eta: '…', acc: '…' });
   }
 }
 
 function feed(pos) {
   if (!run || run.type !== 'geo') return;
-  run.lastPos = pos;
   const r = run.tracker.update(pos);
   const label = run.label;
+  const passed = run.tracker.state.passed;
+  const eta = r.eta != null ? fmtMinutes(r.eta / 60) : r.stopped ? '멈춰 있음' : '–';
 
-  let led;
-  if (!r.accurate) led = `위치가 부정확해요 · ±${Math.round(r.accuracy)}m`;
-  else if (run.tracker.state.passed) led = `${label}을(를) 지나쳤어요`;
-  else if (r.remaining === 0) led = `곧 ${label}입니다`;
-  else led = `${label}까지 약 ${r.remaining}정거장`;
+  let status;
+  if (!r.accurate) status = `${label}까지 · 위치가 부정확해요`;
+  else if (passed) status = `${label}을(를) 지나쳤어요`;
+  else if (r.remaining === 0) status = `곧 ${label}입니다`;
+  else status = `${label}까지`;
 
   setBoard({
-    led,
+    label: status,
     num: String(r.remaining),
     progress: r.progress,
     dist: fmtDist(r.dist),
-    eta: r.eta != null ? fmtMinutes(r.eta / 60) : r.stopped ? '멈춰 있음' : '–',
+    eta,
     acc: r.accuracy != null ? `±${Math.round(r.accuracy)}m` : '–',
     accBad: !r.accurate,
   });
 
+  const arrived = r.remaining === 0;
+  const overlayInfo = {
+    num: arrived ? fmtDist(r.dist) : String(r.remaining),
+    unit: arrived ? '남음' : '정거장 남음',
+    meta: arrived ? '정류장에 거의 왔어요' : `${fmtDist(r.dist)} · ${eta === '–' ? '시간 계산 중' : `약 ${eta}`}`,
+    progress: r.progress,
+    arrived,
+  };
+  updateAlarmOverlay(overlayInfo);
+
+  if (!$('passedOverlay').hidden) {
+    $('passedDesc').textContent = passedDetail(pos, r.dist);
+  }
+
   for (const ev of r.events) {
-    if (ev === 'alert') showAlarm(`목적지까지 약 ${r.remaining}정거장 (${fmtDist(r.dist)})`);
-    if (ev === 'passed') {
-      const near = nearestStop(stops, pos.lat, pos.lng);
-      const detail = near
-        ? `지금 가장 가까운 곳: ${near.stop.kind === 's' ? near.stop.name + '역' : near.stop.name} (${fmtDist(near.dist)})\n목적지에서 ${fmtDist(r.dist)} 떨어져 있어요.`
-        : `목적지에서 ${fmtDist(r.dist)} 떨어져 있어요.`;
-      showPassed(detail, run.dest);
-    }
+    if (ev === 'alert') showAlarm(overlayInfo);
+    if (ev === 'passed') showPassed(passedDetail(pos, r.dist), run.dest);
     if (ev === 'underground') {
-      run.notes = [KEEP_SCREEN, '위치가 계속 부정확해요. 지하철처럼 땅속이라면 지하철 타이머를 써보세요.'];
+      run.notes = [...run.notes, '위치가 계속 부정확해요. 땅속이라면 지하철 타이머를 써보세요.'];
       setNotice(run.notes.join('\n'));
     }
   }
+}
+
+function passedDetail(pos, dist) {
+  const near = nearestStop(stops, pos.lat, pos.lng);
+  const nearName = near ? (near.stop.kind === 's' ? `${near.stop.name}역` : near.stop.name) : null;
+  return (nearName ? `지금 가장 가까운 곳: ${nearName} (${fmtDist(near.dist)})\n` : '') + `목적지에서 ${fmtDist(dist)} 떨어져 있어요`;
 }
 
 // 시연 모드 (7-8)
@@ -425,7 +440,7 @@ function startDemoGeo() {
   const total = distance(start.lat, start.lng, d.lat, d.lng);
   const speed = d.kind === 's' ? 11 : 8.3;
   const startLabel = start.kind === 's' && start.name !== '가상 출발지' ? `${start.name}역` : start.name;
-  run.notes = [`시연 출발지: ${startLabel} (목적지까지 직선 ${fmtDist(total)}, 실제의 10배 속도)`, KEEP_SCREEN];
+  run.notes = [`시연 출발지: ${startLabel} (목적지까지 직선 ${fmtDist(total)}, 10배 속도)`, KEEP_SCREEN];
   setNotice(run.notes.join('\n'));
 
   let traveled = 0;
@@ -462,7 +477,6 @@ function startTimer() {
     type: 'timer',
     label: station || '내릴 역',
     entry,
-    interval,
     timer: createSubwayTimer({ known: timerKnown, interval, N: settings.n, now: Date.now(), speedup: demo ? DEMO_SPEEDUP : 1 }),
     tick: null,
   };
@@ -475,23 +489,34 @@ function startTimer() {
 function tickTimer() {
   if (!run || run.type !== 'timer') return;
   const r = run.timer.check(Date.now());
-  const led = r.estimate <= -0.6 ? `${run.label}을(를) 지나쳤어요` : r.remaining === 0 ? `곧 ${run.label}입니다` : `${run.label}까지 약 ${r.remaining}역`;
+  // 추정치라 반올림해서 약 N역으로 보여줌 (알림은 e ≤ N+0.1에서 울림)
+  const left = Math.max(0, Math.round(r.estimate));
+  const passed = r.estimate <= -0.6;
+  const eta = fmtMinutes(r.minutesLeft);
+
   setBoard({
-    led,
-    num: String(r.remaining),
+    label: passed ? `${run.label}을(를) 지나쳤어요` : left === 0 ? `곧 ${run.label}입니다` : `${run.label}까지`,
+    num: String(left),
     unit: '역 남음',
     progress: r.progress,
     dist: '–',
-    eta: fmtMinutes(r.minutesLeft),
+    eta,
     accLabel: '방식',
     acc: '타이머',
   });
+
+  const info = {
+    num: String(left),
+    unit: '역 남음',
+    meta: left === 0 ? '다음 역에서 내리세요' : `약 ${eta}`,
+    progress: r.progress,
+    arrived: left === 0,
+  };
+  updateAlarmOverlay(info);
+
   for (const ev of r.events) {
-    // 알림은 e ≤ N+0.1 에서 울림. 올림하면 N+1로 보여서 반올림해서 안내
-    if (ev === 'alert') showAlarm(`약 ${Math.max(0, Math.round(r.estimate))}역 남았어요`);
-    if (ev === 'passed') {
-      showPassed('예상 시간이 지났어요. 다음 역에서 내려 반대 방향 열차를 타세요.', run.entry);
-    }
+    if (ev === 'alert') showAlarm(info);
+    if (ev === 'passed') showPassed('예상 시간이 지났어요.\n다음 역에서 내려 반대 방향 열차를 타세요.', run.entry);
   }
 }
 
@@ -566,6 +591,25 @@ function selectN(n) {
 }
 for (const b of document.querySelectorAll('.seg button')) b.addEventListener('click', () => selectN(Number(b.dataset.n)));
 
+$('soundList').addEventListener('change', (e) => {
+  if (e.target.name !== 'sound') return;
+  settings.sound = e.target.value;
+  store.set('sound', settings.sound);
+});
+$('soundList').addEventListener('click', (e) => {
+  const btn = e.target.closest('.play');
+  if (!btn) return;
+  e.preventDefault(); // label 안이라 라디오가 같이 바뀌지 않게 막고 직접 고름
+  const id = btn.dataset.sound;
+  const radio = $('soundList').querySelector(`input[value="${id}"]`);
+  if (radio && !radio.checked) {
+    radio.checked = true;
+    settings.sound = id;
+    store.set('sound', id);
+  }
+  alarm.preview(id);
+});
+
 $('drowsy').checked = settings.drowsy;
 $('drowsy').addEventListener('change', () => {
   settings.drowsy = $('drowsy').checked;
@@ -574,9 +618,6 @@ $('drowsy').addEventListener('change', () => {
 $('demo').addEventListener('change', () => {
   demo = $('demo').checked;
   $('demoChip').hidden = !demo;
-});
-$('testBtn').addEventListener('click', () => {
-  if (!alarm.test()) $('testBtn').textContent = '이 브라우저는 소리를 지원하지 않아요';
 });
 
 $('tMinus').addEventListener('click', () => {
@@ -593,6 +634,7 @@ $('tInterval').addEventListener('change', renderIdle);
 $('tStation').addEventListener('input', renderIdle);
 
 // 시작
+renderSounds();
 selectN(settings.n);
 selectTab(settings.tab);
 loadData();

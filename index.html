@@ -3,93 +3,76 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#1f4fb5" />
+    <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0c0e" media="(prefers-color-scheme: dark)" />
     <meta name="description" content="내릴 곳만 고르면 어떤 버스, 어떤 지하철을 타도 알람을 울려주는 하차 알림" />
     <title>하차벨</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   </head>
   <body>
-    <header class="top">
+    <header class="appbar">
       <div class="inner">
-        <div class="brand">
-          <h1>하차벨</h1>
-          <span class="chip" id="demoChip" hidden>시연 모드</span>
-        </div>
+        <span class="logo">하차벨</span>
+        <span class="chip" id="demoChip" hidden>시연 모드</span>
+      </div>
+    </header>
 
-        <div class="led" id="led" aria-live="polite">
-          <span class="led-text" id="ledText">목적지를 골라주세요</span>
+    <main class="inner">
+      <section class="card status" id="statusCard" aria-live="polite">
+        <p class="status-label" id="statusLabel">목적지를 골라주세요</p>
+        <div class="count">
+          <span class="count-num" id="countNum">–</span>
+          <span class="count-unit" id="countUnit">정거장 남음</span>
         </div>
-
-        <div class="bell-wrap">
-          <div class="bell" id="bell">
-            <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
-              <circle class="ring-bg" cx="60" cy="60" r="56" />
-              <circle class="ring-fg" id="ringFg" cx="60" cy="60" r="56" />
-            </svg>
-            <div class="bell-face">
-              <span class="bell-num" id="bellNum">–</span>
-              <span class="bell-unit" id="bellUnit">정거장 남음</span>
-            </div>
-          </div>
-        </div>
-
+        <div class="progress" aria-hidden="true"><div class="progress-bar" id="progressBar"></div></div>
         <dl class="stats">
           <div><dt>남은 거리</dt><dd id="statDist">–</dd></div>
           <div><dt>도착까지</dt><dd id="statEta">–</dd></div>
           <div><dt id="statAccLabel">위치 정확도</dt><dd id="statAcc">–</dd></div>
         </dl>
-
         <p class="notice" id="notice" hidden></p>
-
         <div class="actions">
-          <button type="button" class="btn btn-start" id="startBtn">알림 시작</button>
-          <button type="button" class="btn btn-arrived" id="arrivedBtn" hidden>역에 섰어요</button>
-          <button type="button" class="btn btn-stop" id="stopBtn" hidden>알림 끄기</button>
+          <button type="button" class="btn btn-primary" id="startBtn">알림 시작</button>
+          <button type="button" class="btn btn-soft" id="arrivedBtn" hidden>역에 섰어요</button>
+          <button type="button" class="btn btn-quiet" id="stopBtn" hidden>알림 끄기</button>
         </div>
-      </div>
-    </header>
+      </section>
 
-    <main>
       <div class="tabs" role="tablist" aria-label="알림 방식">
         <button type="button" role="tab" id="tabGeo" data-tab="geo" aria-controls="panelGeo" aria-selected="true">위치로 알림</button>
         <button type="button" role="tab" id="tabTimer" data-tab="timer" aria-controls="panelTimer" aria-selected="false">지하철 타이머</button>
       </div>
 
-      <section id="panelGeo" role="tabpanel" aria-labelledby="tabGeo">
-        <div class="search">
-          <label class="label" for="q">어디서 내리세요?</label>
-          <div class="filters" role="group" aria-label="종류">
-            <button type="button" data-filter="all" aria-pressed="true">전체</button>
-            <button type="button" data-filter="b" aria-pressed="false">버스</button>
-            <button type="button" data-filter="s" aria-pressed="false">지하철</button>
-          </div>
-          <div class="combo">
-            <input
-              id="q"
-              type="search"
-              enterkeyhint="search"
-              placeholder="정류장이나 역 이름 (예: 강남역)"
-              autocomplete="off"
-              role="combobox"
-              aria-autocomplete="list"
-              aria-expanded="false"
-              aria-controls="suggest"
-            />
-            <ul id="suggest" class="suggest" role="listbox" aria-label="추천 목적지" hidden></ul>
-          </div>
-          <p class="hint" id="searchHint">정류장 데이터를 불러오는 중…</p>
+      <section class="card" id="panelGeo" role="tabpanel" aria-labelledby="tabGeo">
+        <label class="label" for="q">어디서 내리세요?</label>
+        <div class="filters" role="group" aria-label="종류">
+          <button type="button" data-filter="all" aria-pressed="true">전체</button>
+          <button type="button" data-filter="b" aria-pressed="false">버스</button>
+          <button type="button" data-filter="s" aria-pressed="false">지하철</button>
         </div>
-
-        <div class="dest-card" id="destCard" hidden></div>
+        <div class="combo">
+          <input
+            id="q"
+            type="search"
+            enterkeyhint="search"
+            placeholder="정류장이나 역 이름 (예: 강남역)"
+            autocomplete="off"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded="false"
+            aria-controls="suggest"
+          />
+          <ul id="suggest" class="suggest" role="listbox" aria-label="추천 목적지" hidden></ul>
+        </div>
+        <p class="hint" id="searchHint">정류장 데이터를 불러오는 중…</p>
+        <div class="dest" id="destCard" hidden></div>
       </section>
 
-      <section id="panelTimer" role="tabpanel" aria-labelledby="tabTimer" hidden>
-        <p class="hint lead">땅속에서는 GPS가 거의 안 잡혀요. 남은 역 수와 시간으로 알려드려요.</p>
+      <section class="card" id="panelTimer" role="tabpanel" aria-labelledby="tabTimer" hidden>
+        <p class="hint first">땅속에서는 GPS가 거의 안 잡혀요. 남은 역 수와 시간으로 알려드려요.</p>
 
-        <label class="label" for="tStation">내릴 역 <span class="opt">(선택)</span></label>
+        <label class="label" for="tStation">내릴 역 <span class="opt">선택</span></label>
         <input id="tStation" list="stationList" placeholder="예: 강남역" autocomplete="off" />
         <datalist id="stationList"></datalist>
 
@@ -110,73 +93,50 @@
           <option value="3.5">3분 30초</option>
           <option value="4">4분</option>
         </select>
-        <p class="hint">역에 설 때마다 <b>역에 섰어요</b>를 누르면 더 정확해져요. 깜빡해도 시간으로 계속 계산해요.</p>
+        <p class="hint">역에 설 때마다 <b>역에 섰어요</b>를 누르면 더 정확해져요.</p>
       </section>
 
-      <section class="settings" aria-label="알림 설정">
-        <span class="label" id="nLabel">알림 시점</span>
+      <section class="card" aria-label="알림 설정">
+        <span class="label first" id="nLabel">알림 시점</span>
         <div class="seg" role="group" aria-labelledby="nLabel">
           <button type="button" data-n="1" aria-pressed="false">1정거장 전</button>
           <button type="button" data-n="2" aria-pressed="true">2정거장 전</button>
         </div>
 
-        <label class="switch">
-          <span>
-            <b>졸음 모드</b>
-            <small>직접 끌 때까지 알람이 계속, 점점 크게 울려요</small>
-          </span>
-          <input type="checkbox" role="switch" id="drowsy" checked />
-        </label>
+        <span class="label" id="soundLabel">알람 소리</span>
+        <div class="sounds" id="soundList" role="radiogroup" aria-labelledby="soundLabel"></div>
+        <p class="hint">미디어 볼륨으로 울려요. ▶ 눌러서 미리 들어보세요.</p>
 
-        <label class="switch">
-          <span>
-            <b>시연 모드</b>
-            <small>실제 GPS 대신 가상으로 10배 빠르게 이동해요</small>
-          </span>
-          <input type="checkbox" role="switch" id="demo" />
-        </label>
-
-        <div class="sound-test">
-          <button type="button" class="btn-ghost" id="testBtn">🔔 소리 테스트</button>
-          <p class="hint">
-            알람은 <b>미디어 볼륨</b>으로 울려요. 미리 눌러서 들리는지 확인하세요. 볼륨이 0이면 안 들려요.
-            아이폰은 진동이 안 되고, 무음 모드에서도 울리도록 설정하지만 안 들리면 무음 스위치를 꺼주세요.
-          </p>
+        <div class="rows">
+          <label class="row">
+            <span><b>졸음 모드</b><small>끌 때까지 점점 크게 울려요</small></span>
+            <input type="checkbox" role="switch" id="drowsy" checked />
+          </label>
+          <label class="row">
+            <span><b>시연 모드</b><small>가상 위치로 10배 빠르게 이동해요</small></span>
+            <input type="checkbox" role="switch" id="demo" />
+          </label>
         </div>
       </section>
 
-      <details class="how">
-        <summary>어떻게 동작하나요?</summary>
-        <ol>
-          <li><b>노선을 몰라도 돼요.</b> 내릴 곳까지 남은 직선거리를 GPS로 재요.</li>
-          <li>목적지 주변 정류장 데이터로 <b>정류장 사이 평균 간격</b>을 계산하고, 남은 거리를 그 간격으로 나눠 <b>남은 정거장 수</b>를 추정해요.</li>
-          <li>남은 거리가 (알림 시점 × 간격)보다 가까워지면 알람이 울려요. 그래서 어떤 버스를 타도, 갈아타도 동작해요.</li>
-          <li>가장 가까웠던 거리보다 다시 멀어지고 차가 빠르게 달리고 있으면 <b>지나쳤다</b>고 알려줘요.</li>
-          <li>땅속처럼 GPS가 부정확하면 판단에서 빼고, 지하철 타이머를 권해요.</li>
-        </ol>
-        <p class="hint">한계: 정거장 수는 추정치라 간격이 들쭉날쭉한 구간에서는 반 정거장쯤 이르거나 늦을 수 있어요. 웹이라 화면이 꺼지면 추적이 멈출 수 있어요.</p>
-      </details>
-
       <footer class="credits">
-        <b>데이터 출처</b>
-        <ul>
-          <li>서울시 버스정류소 위치정보 · 서울특별시 (서울 열린데이터광장)</li>
-          <li>국토교통부_전국 버스정류장 위치정보 · 국토교통부 (공공데이터포털)</li>
-          <li>전국도시철도역사정보표준데이터 · 각 도시철도 운영기관 (공공데이터포털)</li>
-        </ul>
-        <small>공공누리 제1유형 출처표시 조건에 따라 이용합니다.</small>
+        <p>데이터 출처: 서울시 버스정류소 위치정보(서울특별시), 국토교통부_전국 버스정류장 위치정보(국토교통부), 전국도시철도역사정보표준데이터(공공데이터포털). 공공누리 제1유형.</p>
       </footer>
     </main>
 
-    <div class="overlay overlay-alarm" id="alarmOverlay" role="alertdialog" aria-labelledby="alarmTitle" aria-describedby="alarmDesc" hidden>
+    <div class="overlay overlay-alarm" id="alarmOverlay" role="alertdialog" aria-labelledby="alarmTitle" aria-describedby="alarmMeta" hidden>
       <div class="overlay-body">
-        <div class="overlay-bell" aria-hidden="true">🔔</div>
-        <h2 id="alarmTitle">곧 내려요</h2>
         <p class="overlay-dest" id="alarmDest"></p>
-        <p id="alarmDesc"></p>
+        <h2 id="alarmTitle">곧 내려요</h2>
+        <div class="overlay-count" aria-live="polite">
+          <span class="num" id="alarmNum">–</span>
+          <span class="unit" id="alarmUnit">정거장 남음</span>
+        </div>
+        <p class="overlay-meta" id="alarmMeta"></p>
+        <div class="overlay-progress" aria-hidden="true"><div id="alarmProgress"></div></div>
         <div class="overlay-btns">
-          <button type="button" class="btn btn-white" id="muteBtn">소리 끄기</button>
-          <button type="button" class="btn btn-outline" id="getOffBtn">내렸어요</button>
+          <button type="button" class="btn btn-on-color" id="muteBtn">소리 끄기</button>
+          <button type="button" class="btn btn-ghost-color" id="getOffBtn">내렸어요</button>
         </div>
         <p class="overlay-note">화면을 켜둔 채로 두세요</p>
       </div>
@@ -185,10 +145,10 @@
     <div class="overlay overlay-passed" id="passedOverlay" role="alertdialog" aria-labelledby="passedTitle" aria-describedby="passedDesc" hidden>
       <div class="overlay-body">
         <h2 id="passedTitle">목적지를 지나친 것 같아요</h2>
-        <p id="passedDesc"></p>
+        <p class="overlay-meta" id="passedDesc"></p>
         <div class="overlay-btns">
-          <a class="btn btn-white" id="backLink" target="_blank" rel="noopener">카카오맵에서 돌아가는 길 보기</a>
-          <button type="button" class="btn btn-outline" id="endBtn">알림 끝내기</button>
+          <a class="btn btn-on-color" id="backLink" target="_blank" rel="noopener">카카오맵에서 돌아가는 길 보기</a>
+          <button type="button" class="btn btn-ghost-color" id="endBtn">알림 끝내기</button>
         </div>
       </div>
     </div>
