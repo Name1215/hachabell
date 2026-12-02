@@ -1,0 +1,8 @@
+﻿node_modules/
+dist/
+.vercel/
+.env
+.env*.local
+
+# 20MB 넘는 원본 데이터
+raw/국토교통부_전국 버스정류장 위치정보_*.csv
