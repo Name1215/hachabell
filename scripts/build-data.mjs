@@ -90,8 +90,10 @@ for (const f of files) {
     for (let r = hi + 1; r < rows.length; r++) {
       const row = rows[r];
       if (!row) continue;
-      const name = String(row[c.name] ?? '').trim();
+      let name = String(row[c.name] ?? '').trim();
       if (!name) continue;
+      // 지하철역 이름 통일: 노선마다 강남구청 / 강남구청역 처럼 다르게 적혀 있음 → 역을 뺀 이름으로 저장 (화면에서 역을 붙임)
+      if (kind === 's' && name.length > 2 && name.endsWith('역')) name = name.slice(0, -1);
 
       if (c.type >= 0 && String(row[c.type] ?? '').includes('선착장')) { dropType++; continue; }
       if (c.city >= 0) {
